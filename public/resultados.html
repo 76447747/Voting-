@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Posada Awards 2026 – Resultados</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<main>
+  <header>
+    <div class="kicker">Solo para la moderadora</div>
+    <h1>Resultados</h1>
+  </header>
+
+  <div id="login" class="card">
+    <label class="q" for="pin">PIN</label>
+    <input id="pin" type="password" inputmode="numeric" autocomplete="off">
+    <button id="enter" type="button">Ver resultados</button>
+    <div id="loginMsg" class="msg"></div>
+  </div>
+
+  <div id="results" class="hidden">
+    <div class="card">
+      <div class="stat" id="stat"></div>
+      <div class="missing" id="missing"></div>
+      <button class="secondary" id="refresh" type="button">Actualizar</button>
+    </div>
+    <div id="list"></div>
+    <h2>Zona de pruebas</h2>
+    <button class="danger" id="reset" type="button">Borrar todos los votos</button>
+    <div id="resetMsg" class="msg"></div>
+  </div>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let pin = sessionStorage.getItem("pin") || "";
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+
+async function load() {
+  const r = await fetch("/api/results", { headers: { "x-pin": pin }, cache: "no-store" });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || "Error al cargar.");
+  sessionStorage.setItem("pin", pin);
+  $("login").classList.add("hidden");
+  $("results").classList.remove("hidden");
+  $("stat").textContent = `Han votado ${data.totalVoters} de ${data.totalNames}`;
+  $("missing").textContent = data.missing.length ? "Faltan: " + data.missing.join(", ") : "¡Ya votaron todos! 🎉";
+  const list = $("list");
+  list.innerHTML = "";
+  let part = null;
+  data.categories.forEach((c, i) => {
+    if (c.part !== part) { part = c.part; list.append(el("h2", null, part === "vivo" ? "Premios en vivo" : "Premios del grupo")); }
+    const card = el("div", "card");
+    card.append(el("div", "num", `#${i + 1} · ${c.title}`));
+    card.append(el("div", "winner", c.winners.length ? c.winners.join(" y ") + (c.winners.length > 1 ? " (empate)" : "") : "Sin votos todavía"));
+    if (c.repeat) card.append(el("div", "note", "Todos los nominados ya ganaron otro premio, así que este se repite."));
+    if (c.movedFrom.length) card.append(el("div", "note", `${c.movedFrom.join(" y ")} tuvo más votos, pero ya ganó otro premio.`));
+    if (c.nominees.length) {
+      const ul = el("ul", "nominees");
+      c.nominees.forEach((n) => { const li = el("li"); li.append(el("span", null, n.name), el("span", null, n.votes + (n.votes === 1 ? " voto" : " votos"))); ul.append(li); });
+      card.append(el("div", "num", "Nominados (top 3):"), ul);
+    }
+    list.append(card);
+  });
+}
+
+$("enter").addEventListener("click", async () => {
+  pin = $("pin").value.trim();
+  try { await load(); } catch (e) { $("loginMsg").className = "msg err"; $("loginMsg").textContent = e.message; }
+});
+$("pin").addEventListener("keydown", (e) => { if (e.key === "Enter") $("enter").click(); });
+$("refresh").addEventListener("click", () => load().catch((e) => alert(e.message)));
+$("reset").addEventListener("click", async () => {
+  if (!confirm("¿Seguro? Esto borra TODOS los votos. Úsalo solo después de la prueba.")) return;
+  const r = await fetch("/api/results", { method: "DELETE", headers: { "x-pin": pin } });
+  const d = await r.json().catch(() => ({}));
+  $("resetMsg").className = r.ok ? "msg ok" : "msg err";
+  $("resetMsg").textContent = r.ok ? `Listo, se borraron ${d.deleted} votos.` : (d.error || "Error");
+  load().catch(() => {});
+});
+if (pin) load().catch(() => {});
+</script>
+</body>
+</html>

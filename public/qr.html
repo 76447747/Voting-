@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Posada Awards 2026 – QR para imprimir</title>
+<script src="qrcode.js"></script>
+<style>
+  body { margin:0; font-family:Georgia,"Times New Roman",serif; color:#1a1408; background:#fff; text-align:center; }
+  .sheet { max-width:700px; margin:0 auto; padding:48px 24px; }
+  .kicker { font-family:system-ui,sans-serif; letter-spacing:.2em; font-size:14px; text-transform:uppercase; color:#a3262f; font-weight:700; }
+  h1 { font-size:54px; margin:8px 0; }
+  h1 span { color:#b8860b; }
+  p { font-family:system-ui,sans-serif; font-size:22px; margin:8px 0; }
+  #qr svg { width:380px; height:380px; margin:24px auto; display:block; }
+  .url { font-family:ui-monospace,monospace; font-size:16px; color:#555; }
+  .print { font-family:system-ui,sans-serif; font-size:16px; padding:10px 22px; margin-top:24px; cursor:pointer; }
+  @media print { .print { display:none; } }
+</style>
+</head>
+<body>
+<div class="sheet">
+  <div class="kicker">Votación oficial</div>
+  <h1>Posada <span>Awards</span> 2026</h1>
+  <p>Escanea con la cámara de tu celular y vota 🏆</p>
+  <div id="qr"></div>
+  <div class="url" id="url"></div>
+  <button class="print" onclick="window.print()">Imprimir</button>
+</div>
+<script>
+  const url = location.origin + "/";
+  const qr = qrcode(0, "M");
+  qr.addData(url);
+  qr.make();
+  document.getElementById("qr").innerHTML = qr.createSvgTag({ scalable: true, margin: 2 });
+  document.getElementById("url").textContent = url;
+</script>
+</body>
+</html>

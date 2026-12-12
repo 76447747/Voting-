@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Posada Awards 2026 – Vota</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<main>
+  <header>
+    <div class="kicker">Votación oficial</div>
+    <h1>Posada <span>Awards</span> 2026</h1>
+    <p>Tu voto es anónimo. Toma unos 3 minutos.</p>
+  </header>
+
+  <form id="form">
+    <div class="card">
+      <label class="q" for="voter">¿Quién eres?</label>
+      <p class="hint">Solo para que no votes por ti. Nadie más ve tus votos.</p>
+      <select id="voter" required><option value="">Elige tu nombre…</option></select>
+    </div>
+
+    <div id="ballot" class="hidden"></div>
+
+    <button id="submit" type="submit" class="hidden">Enviar mis votos 🏆</button>
+    <div id="progress" class="progress hidden"></div>
+    <div id="msg" class="msg"></div>
+  </form>
+
+  <div id="done" class="done hidden">
+    <div class="big">🎉</div>
+    <h1>¡Gracias por votar!</h1>
+    <p class="hint">Los ganadores se anuncian en la ceremonia.</p>
+    <button class="secondary" id="again" type="button">Cambiar mis votos</button>
+  </div>
+</main>
+
+<script type="module">
+import { NAMES, CATEGORIES, SKIP, SKIP_LABEL } from "./config.js";
+
+const $ = (id) => document.getElementById(id);
+const voterSel = $("voter"), ballot = $("ballot");
+const opt = (value, text) => Object.assign(document.createElement("option"), { value, textContent: text });
+
+NAMES.forEach((n) => voterSel.append(opt(n, n)));
+
+function renderBallot() {
+  const me = voterSel.value;
+  const prev = Object.fromEntries([...ballot.querySelectorAll("select")].map((s) => [s.name, s.value]));
+  ballot.innerHTML = "";
+  let part = null;
+  for (const c of CATEGORIES) {
+    if (c.part !== part) {
+      part = c.part;
+      const h = document.createElement("h2");
+      h.textContent = part === "vivo" ? "Premios en vivo · lo que pasó hoy" : "Premios del grupo";
+      ballot.append(h);
+    }
+    const card = document.createElement("div");
+    card.className = "card";
+    const label = Object.assign(document.createElement("label"), { className: "q", htmlFor: "c_" + c.id, textContent: c.title });
+    card.append(label);
+    if (c.hint) card.append(Object.assign(document.createElement("p"), { className: "hint", textContent: c.hint }));
+    const sel = Object.assign(document.createElement("select"), { id: "c_" + c.id, name: c.id });
+    sel.append(opt("", "Elige…"));
+    NAMES.filter((n) => n !== me).forEach((n) => sel.append(opt(n, n)));
+    sel.append(opt(SKIP, SKIP_LABEL[c.part]));
+    if (prev[c.id] && prev[c.id] !== me) sel.value = prev[c.id];
+    sel.addEventListener("change", updateProgress);
+    card.append(sel);
+    ballot.append(card);
+  }
+  ballot.classList.toggle("hidden", !me);
+  $("submit").classList.toggle("hidden", !me);
+  $("progress").classList.toggle("hidden", !me);
+  updateProgress();
+}
+
+function updateProgress() {
+  const sels = [...ballot.querySelectorAll("select")];
+  const filled = sels.filter((s) => s.value).length;
+  $("progress").textContent = `${filled} de ${sels.length} categorías`;
+}
+
+voterSel.addEventListener("change", renderBallot);
+
+$("form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const msg = $("msg");
+  msg.className = "msg";
+  const sels = [...ballot.querySelectorAll("select")];
+  const empty = sels.find((s) => !s.value);
+  if (empty) {
+    msg.className = "msg err";
+    msg.textContent = "Te falta una categoría. Si no sabes, elige la opción de saltar.";
+    empty.focus();
+    return;
+  }
+  const votes = Object.fromEntries(sels.map((s) => [s.name, s.value]));
+  $("submit").disabled = true;
+  try {
+    const r = await fetch("/api/vote", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ voter: voterSel.value, votes }) });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(data.error || "No se pudo enviar. Intenta otra vez.");
+    $("form").classList.add("hidden");
+    $("done").classList.remove("hidden");
+    window.scrollTo(0, 0);
+  } catch (err) {
+    msg.className = "msg err";
+    msg.textContent = err.message;
+  } finally {
+    $("submit").disabled = false;
+  }
+});
+
+$("again").addEventListener("click", () => {
+  $("done").classList.add("hidden");
+  $("form").classList.remove("hidden");
+});
+</script>
+</body>
+</html>
